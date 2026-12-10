@@ -13,12 +13,14 @@ const COURSES = window.COURSES || {};
 const COURSE_ID = (() => { try { const c = localStorage.getItem('course'); return COURSES[c] ? c : 'zh'; } catch { return 'zh'; } })();
 const C = COURSES[COURSE_ID];
 const IS_ZH = COURSE_ID === 'zh';
+const IS_DAR = COURSE_ID === 'dar'; // Darija for Chinese speakers (interface in Chinese, see i18n-zh.js)
+const HANDWRITE = IS_ZH || IS_DAR;
 const { LESSONS, OUTLINE } = C;
 const TONE_SET = C.TONE_SET || [];
 const lessonById = id => LESSONS.find(l => l.id === id);
 
 /* ---------------- progress (localStorage) ---------------- */
-const KEY = IS_ZH ? 'hsk-progress-v1' : 'eng-progress-v1';
+const KEY = { zh: 'hsk-progress-v1', en: 'eng-progress-v1', dar: 'dar-progress-v1' }[COURSE_ID];
 const progress = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const save = () => localStorage.setItem(KEY, JSON.stringify(progress));
 const lp = id => (progress[id] ||= { quiz: 0, listen: {}, respond: {}, chars: {} });
@@ -43,7 +45,7 @@ function loadVoices() {
          || zh.find(v => full.test(v.lang)) || zh[0] || null;
   const b = $('#voiceBadge');
   if (zhVoice) { b.textContent = '🔊 ' + zhVoice.name.replace(/Microsoft |Google /, '').slice(0, 28); b.className = 'voice-badge'; b.title = zhVoice.name; }
-  else if (vs.length) { b.textContent = IS_ZH ? '⚠️ ما كاينش صوت شينوي' : '⚠️ ما كاينش صوت إنگليزي'; b.className = 'voice-badge warn'; }
+  else if (vs.length) { b.textContent = IS_ZH ? '⚠️ ما كاينش صوت شينوي' : IS_DAR ? '⚠️ 没有阿拉伯语语音' : '⚠️ ما كاينش صوت إنگليزي'; b.className = 'voice-badge warn'; }
 }
 if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); setTimeout(loadVoices, 800); }
 
@@ -138,8 +140,11 @@ function makePad(host, opts = {}) {
     for (let i = 1; i < cells; i++) { ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, H); ctx.stroke(); }
     if (showGhost && ghostText) {
       ctx.fillStyle = 'rgba(0,0,0,.13)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (opts.arabic) { ctx.font = `${Math.round(cell * 0.62)}px "Amiri","Traditional Arabic","Arial",sans-serif`; ctx.direction = 'rtl'; ctx.fillText(ghostText, W / 2, H / 2); }
+      else {
       ctx.font = `${Math.round(cell * 0.78)}px "KaiTi","STKaiti","Microsoft YaHei","Noto Sans SC",sans-serif`;
       [...ghostText].slice(0, cells).forEach((ch, i) => ctx.fillText(ch, i * cell + cell / 2, H / 2 + cell * 0.03));
+      }
     }
   }
   const width = p => Math.max(2.5, cell * 0.032 * (0.35 + p * 1.3));
@@ -181,7 +186,7 @@ function makePad(host, opts = {}) {
 }
 
 /* ================= SPACED REPETITION (so you don't forget) ================= */
-const SRS_KEY = IS_ZH ? 'hsk-srs-v1' : 'eng-srs-v1';
+const SRS_KEY = { zh: 'hsk-srs-v1', en: 'eng-srs-v1', dar: 'dar-srs-v1' }[COURSE_ID];
 const srs = (() => { try { return JSON.parse(localStorage.getItem(SRS_KEY)) || { cards: {}, days: {} }; } catch { return { cards: {}, days: {} }; } })();
 const saveSrs = () => localStorage.setItem(SRS_KEY, JSON.stringify(srs));
 const DAY = 864e5;
@@ -240,7 +245,7 @@ function renderReview() {
     const ask = {
       read: `<div class="zh rv-big">${w.hz}</div><p class="sub">شنو كتعني؟ وكيفاش كتنطق؟ گولها بصوت عالي قبل ما تشوف الجواب.</p>`,
       listen: `<button class="btn primary big" id="rvPlay">🔊 سمع</button><p class="sub">شنو سمعتي؟ شنو كتعني؟ وكيفاش كتكتب؟</p>`,
-      write: IS_ZH
+      write: HANDWRITE
         ? `<div class="rv-mean">${tr(w)}</div><div class="py" style="font-size:20px">${w.py}</div><p class="sub">كتبها بالستيلو ف المربع ✍️</p><div id="rvPad" style="display:flex;flex-direction:column;align-items:center"></div>`
         : `<div class="rv-mean">${tr(w)}</div><p class="sub">كتب الكلمة بالإنگليزية ✍️ (كيفاش كتتكتب بالضبط)</p><input id="rvSpell" class="spell-input" autocomplete="off" spellcheck="false" dir="ltr"><div id="rvSpellRes"></div>`,
     }[mode];
@@ -264,8 +269,8 @@ function renderReview() {
         </div>
       </div>`;
     if (mode === 'listen') { $('#rvPlay').onclick = () => speak(w.say || w.hz); speak(w.say || w.hz); }
-    if (mode === 'write' && IS_ZH) pad = makePad($('#rvPad'), { cells: [...w.hz].length, size: 300, noGhost: true });
-    if (mode === 'write' && !IS_ZH) { const si = $('#rvSpell'); si.focus(); si.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); reveal(); } }; }
+    if (mode === 'write' && HANDWRITE) pad = IS_DAR ? makePad($('#rvPad'), { cells: 2, size: 240, noGhost: true }) : makePad($('#rvPad'), { cells: [...w.hz].length, size: 300, noGhost: true });
+    if (mode === 'write' && !HANDWRITE) { const si = $('#rvSpell'); si.focus(); si.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); reveal(); } }; }
     $('#rvShow').onclick = reveal;
     $$('[data-grade]').forEach(b => b.onclick = () => rate(+b.dataset.grade));
   };
@@ -549,7 +554,7 @@ function renderChat(mode = chatPrefs.mode || 'scenarios') {
   chatPrefs.mode = mode; saveChatPrefs();
   $('#main').innerHTML = `
     <h1>💬 المحادثة</h1>
-    <p class="sub">تدرب على الهضرة: كيسولك ${IS_ZH ? 'بالشينوية' : 'بالإنگليزية'} ونتا كتجاوب بالصوت ولا بالكتابة.</p>
+    <p class="sub">تدرب على الهضرة: كيسولك ${IS_ZH ? 'بالشينوية' : IS_DAR ? 'بالدارجة' : 'بالإنگليزية'} ونتا كتجاوب بالصوت ولا بالكتابة.</p>
     <div class="tabs">
       <button class="tab ${mode === 'scenarios' ? 'active' : ''}" data-mode="scenarios">🎭 سيناريوهات (مجاني)</button>
       <button class="tab ${mode === 'ai' ? 'active' : ''}" data-mode="ai">🤖 小林 · AI (مجاني)</button>
@@ -753,7 +758,7 @@ function renderTones() {
 
 /* ================= LESSON ================= */
 const TABS = [
-  ['learn', '📖 الدرس'], ['write', IS_ZH ? '✍️ الكتابة' : '✍️ Dictation & Writing'], ['listen', '🎧 السمع'],
+  ['learn', '📖 الدرس'], ['write', IS_ZH ? '✍️ الكتابة' : IS_DAR ? '✍️ 字母书写' : '✍️ Dictation & Writing'], ['listen', '🎧 السمع'],
   ['respond', '🗣️ سمع وجاوب'], ['shadow', '🔁 عاود موراه'], ['quiz', '📝 الاختبار'],
 ];
 
@@ -766,7 +771,7 @@ function openLesson(id, tab = 'learn') {
     <div class="tabs">${TABS.map(([k, v]) => `<button class="tab ${k === tab ? 'active' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
     <div id="tabBody"></div>`;
   $$('.tab').forEach(b => b.onclick = () => openLesson(id, b.dataset.tab));
-  ({ learn: tabLearn, write: IS_ZH ? tabWrite : tabSpell, listen: tabListen, respond: tabRespond, shadow: tabShadow, quiz: tabQuiz })[tab](l, $('#tabBody'));
+  ({ learn: tabLearn, write: IS_ZH ? tabWrite : IS_DAR ? tabLetters : tabSpell, listen: tabListen, respond: tabRespond, shadow: tabShadow, quiz: tabQuiz })[tab](l, $('#tabBody'));
   window.scrollTo(0, 0);
   $('#sidebar').classList.remove('open');
 }
@@ -948,6 +953,50 @@ function tabWrite(l, el) {
   select(l.chars[0].hz);
 }
 
+/* ---- ✍️ Darija course: Arabic letters (animated writing + stylus pad) ---- */
+function tabLetters(l, el) {
+  const p = lp(l.id);
+  el.innerHTML = `
+    <p class="sub">选一个字母。<b>▶ 看怎么写</b> 会像视频一样把字母写出来。阿拉伯文 <b>从右往左</b> 写，很多字母在词首、词中、词尾的样子不一样。然后在下面用触控笔练习。</p>
+    <div class="char-picker ar-picker">${l.letters.map(c => `<button data-char="${c.hz}" class="${p.chars[c.hz] ? 'passed' : ''}">${c.hz}</button>`).join('')}</div>
+    <div class="write-area">
+      <div class="grid-box letter-box" id="letterBox"></div>
+      <div class="char-info" id="charInfo"></div>
+    </div>
+    <h2>✍️ 触控笔练习 <small class="sub">· 像在本子上一样自由书写</small></h2>
+    <p class="sub">打开 👻 可以看到淡淡的字母，先描写，再关掉凭记忆写。每个字母 <b>至少写 5 遍</b>，然后写例词。</p>
+    <div class="card" id="freePad" style="display:flex;flex-direction:column;align-items:center"></div>
+    <div class="row" style="justify-content:center;margin-top:8px" id="padTargets"></div>
+    ${nextTabButton(l, 'listen', 'دابا نسمعو')}`;
+  const pad = makePad($('#freePad', el), { size: 340, arabic: true });
+  const select = hz => {
+    const c = l.letters.find(x => x.hz === hz);
+    pad.setGhost(hz); pad.clear();
+    $$('.char-picker button', el).forEach(b => b.classList.toggle('active', b.dataset.char === hz));
+    $('#letterBox').innerHTML = `
+      <svg viewBox="0 0 200 200" width="100%" height="100%"><text x="100" y="132" text-anchor="middle" class="ar-anim">${c.hz}</text></svg>`;
+    $('#charInfo').innerHTML = `
+      <div class="row"><span class="big ar-big">${c.hz}</span><div><div style="font-size:20px"><b>${esc(c.name)}</b> · <span class="py">${esc(c.py)}</span></div><div>${tr(c)}</div></div></div>
+      <table class="forms"><tr><th>词尾</th><th>词中</th><th>词首</th><th>单独</th></tr>
+        <tr>${c.forms.split(' ').reverse().map(f => `<td class="ar-form">${f}</td>`).join('')}</tr></table>
+      ${c.tip ? `<p class="note" style="margin-top:12px">💡 ${esc(c.tip)}</p>` : ''}
+      <p>例词：<span class="ar-word" data-say="${esc(c.word)}">${esc(c.word)}</span> <span class="py">${esc(c.wordPy)}</span> · ${esc(c.wordMeaning)}</p>
+      <div class="controls">
+        <button class="btn primary" id="wAnim">▶ 看怎么写</button>
+        <button class="btn" id="wSay">🔊 听</button>
+        <button class="btn" id="wDone">✅ 我写会了</button>
+      </div>`;
+    const anim = () => { const t = $('.ar-anim', el); t.classList.remove('go'); void t.getBoundingClientRect(); t.classList.add('go'); };
+    $('#wAnim').onclick = anim; anim();
+    $('#wSay').onclick = () => speak(c.say || c.hz);
+    $('#wDone').onclick = () => { p.chars[hz] = true; save(); $(`.char-picker [data-char="${hz}"]`, el).classList.add('passed'); };
+    $('#padTargets').innerHTML = `<button class="btn" data-ghost="${esc(c.hz)}">${c.hz}</button><button class="btn" data-ghost="${esc(c.word)}">${esc(c.word)}</button>`;
+    $$('[data-ghost]', el).forEach(b => b.onclick = () => { pad.setGhost(b.dataset.ghost); pad.clear(); });
+  };
+  $$('.char-picker button', el).forEach(b => b.onclick = () => select(b.dataset.char));
+  select(l.letters[0].hz);
+}
+
 /* ---- 🎧 listen ---- */
 function tabListen(l, el) {
   const p = lp(l.id);
@@ -1001,7 +1050,7 @@ function tabListen(l, el) {
 function tabRespond(l, el) {
   const p = lp(l.id);
   el.innerHTML = `
-    <p class="sub">${IS_ZH ? 'بحال محادثة حقيقية: كيهضر معاك بالشينوية، <b>ونتا كتجاوب</b>. جاوب بالميكرو 🎤، ولا كتب بالـ 汉字 ولا بالـ pinyin (بلا tones ماشي مشكل: <span class="py">wo jiao…</span>).' : 'بحال محادثة حقيقية: كيهضر معاك بالإنگليزية، <b>ونتا كتجاوب بجملة كاملة</b>. جاوب بالميكرو 🎤 ولا بالكتابة.'}</p>
+    <p class="sub">${IS_DAR ? '像真正的对话一样：他用达里贾语跟你说话，<b>你来回答</b>。可以用麦克风 🎤，也可以用阿拉伯字母或拉丁字母（Arabizi，例如 <span class="py">labas, smiti…</span>）打字。' : IS_ZH ? 'بحال محادثة حقيقية: كيهضر معاك بالشينوية، <b>ونتا كتجاوب</b>. جاوب بالميكرو 🎤، ولا كتب بالـ 汉字 ولا بالـ pinyin (بلا tones ماشي مشكل: <span class="py">wo jiao…</span>).' : 'بحال محادثة حقيقية: كيهضر معاك بالإنگليزية، <b>ونتا كتجاوب بجملة كاملة</b>. جاوب بالميكرو 🎤 ولا بالكتابة.'}</p>
     ${SR ? '' : '<p class="note">⚠️ هاد البراوزر ما فيهش التعرف على الصوت. حل هاد الصفحة ف <b>Chrome</b> ولا <b>Edge</b> باش تجاوب بالميكرو. دابا تقدر تجاوب بالكتابة.</p>'}
     ${l.respond.map((r, i) => `
       <div class="ex" data-r="${i}">
@@ -1053,7 +1102,7 @@ function tabRespond(l, el) {
 function tabShadow(l, el) {
   const lines = [...(l.dialogue || []).map(d => d), ...l.words.filter(w => [...w.hz].length > 1)];
   el.innerHTML = `
-    <p class="sub">سمع، ومن بعد <b>عاود بنفس الطريقة</b>: ${IS_ZH ? 'نفس الـ tones' : 'نفس الـ stress والـ intonation'}، نفس السرعة. ${SR ? 'كليكي 🎤 والبرنامج كيگولك واش فهمك.' : 'هاد البراوزر ما فيهش الميكرو: عاود بصوت عالي وقارن بودنيك.'}</p>
+    <p class="sub">سمع، ومن بعد <b>عاود بنفس الطريقة</b>: ${IS_ZH ? 'نفس الـ tones' : IS_DAR ? 'نفس النطق' : 'نفس الـ stress والـ intonation'}، نفس السرعة. ${SR ? 'كليكي 🎤 والبرنامج كيگولك واش فهمك.' : 'هاد البراوزر ما فيهش الميكرو: عاود بصوت عالي وقارن بودنيك.'}</p>
     ${lines.map((d, i) => `
       <div class="ex" data-s="${i}">
         <div class="row">
@@ -1099,13 +1148,13 @@ function tabQuiz(l, el) {
   const show = () => {
     if (i >= qs.length) return end();
     const q = qs[i];
-    const label = { audio: '🎧 شنو سمعتي؟', hz2ar: 'شنو كتعني هاد الكلمة؟', ar2hz: IS_ZH ? 'كيفاش كتگولها بالشينوية؟' : 'كيفاش كتگولها بالإنگليزية؟' }[q.t];
+    const label = { audio: '🎧 شنو سمعتي؟', hz2ar: 'شنو كتعني هاد الكلمة؟', ar2hz: IS_ZH ? 'كيفاش كتگولها بالشينوية؟' : IS_DAR ? 'كيفاش كتگولها بالدارجة؟' : 'كيفاش كتگولها بالإنگليزية؟' }[q.t];
     el.innerHTML = `
       <p class="sub">السؤال ${i + 1} / ${qs.length} · صحيح: ${right}</p>
       <div class="ex" style="text-align:center">
         <h3 style="margin-top:0">${label}</h3>
         ${q.t === 'audio' ? `<button class="btn primary big" id="qPlay">🔊 سمع</button>` : ''}
-        ${q.t === 'hz2ar' ? `<div class="zh" style="font-size:${IS_ZH ? 56 : 34}px">${q.w.hz}</div>` : ''}
+        ${q.t === 'hz2ar' ? `<div class="zh" style="font-size:${IS_ZH ? 56 : IS_DAR ? 44 : 34}px">${q.w.hz}</div>` : ''}
         ${q.t === 'ar2hz' ? `<div style="font-size:24px;font-weight:700">${tr(q.w)}</div>` : ''}
         <div class="options" style="margin-top:18px">${q.opts.map((o, j) => `<button data-opt="${j}" class="${q.t === 'hz2ar' ? '' : 'zh-opt'}">${q.t === 'hz2ar' ? tr(o) : o.hz}${q.t === 'ar2hz' ? `<br><small class="py">${o.py}</small>` : ''}</button>`).join('')}</div>
         <div class="reveal"></div>
@@ -1158,6 +1207,7 @@ $('#homeLink').onclick = e => { e.preventDefault(); location.hash = 'home'; };
 $('#homeLink').innerHTML = MASCOT('happy', 34) + C.brand;
 document.title = C.title;
 document.documentElement.dataset.course = COURSE_ID;
+if (C.ui === 'zh' && window.I18N_ZH) window.I18N_ZH.start();
 $('#courseSelect').innerHTML = Object.values(COURSES).map(c => `<option value="${c.id}">${c.flag} ${esc(c.name)}</option>`).join('');
 $('#courseSelect').value = COURSE_ID;
 $('#courseSelect').onchange = e => { try { localStorage.setItem('course', e.target.value); } catch {} location.hash = ''; location.reload(); };
@@ -1167,6 +1217,7 @@ $('#langSelect').value = state.lang;
 $('#langSelect').onchange = e => { state.lang = e.target.value; localStorage.setItem('hsk-lang', state.lang); if (!location.hash.startsWith('#exam-')) route(); };
 $('#voiceBadge').onclick = () => {
   if (zhVoice) return speak(C.voiceTest);
+  if (IS_DAR) return alert('浏览器里没有阿拉伯语语音。请使用 Microsoft Edge（有摩洛哥阿拉伯语语音 Jamal / Mouna）或 Google Chrome。');
   if (!IS_ZH) return alert('ما لقيتش صوت إنگليزي ف البراوزر. استعمل Microsoft Edge ولا Google Chrome.');
   alert('ما لقيتش صوت شينوي ف البراوزر.\n\nالحل:\n1) استعمل Microsoft Edge (فيه أصوات شينوية مزيانين بحال Xiaoxiao) ولا Google Chrome.\n2) ولا ف Windows: Settings → Time & Language → Speech → Add voices → 中文(中国).\nمن بعد عاود حل الصفحة.');
 };

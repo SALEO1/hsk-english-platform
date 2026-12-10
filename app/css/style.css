@@ -252,3 +252,18 @@ html[data-course=en] .word .hz,html[data-course=en] .dlg .hz{font-family:inherit
 @keyframes m-wave { 0%,100% { transform: rotate(0) } 50% { transform: rotate(-25deg) } }
 @keyframes m-jump { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
 @media (prefers-reduced-motion: reduce) { .mascot * { animation: none !important; } }
+
+/* Darija course (Arabic script inside a Chinese interface) */
+html[data-course=dar] { direction: ltr; }
+html[data-course=dar] .hz, html[data-course=dar] .ar-word, html[data-course=dar] .ar-form, html[data-course=dar] .zh-opt, html[data-course=dar] .bubble .zh, html[data-course=dar] .rv-word { font-family: "Amiri", "Traditional Arabic", "Segoe UI", Tahoma, sans-serif; direction: rtl; unicode-bidi: isolate; }
+html[data-course=dar] .word .hz { font-size: 28px; }
+.ar-word { font-size: 1.35em; font-weight: 600; color: var(--red); cursor: pointer; }
+.ar-form { font-size: 26px; text-align: center; }
+.ar-picker button { font-family: "Amiri", "Traditional Arabic", sans-serif; font-size: 30px; }
+.ar-big { font-family: "Amiri", "Traditional Arabic", sans-serif; }
+.letter-box { display: grid; place-items: center; }
+.ar-anim { font: 150px "Amiri", "Traditional Arabic", serif; fill: transparent; stroke: #1f1d1a; stroke-width: 2.5; stroke-dasharray: 1200; stroke-dashoffset: 1200; direction: rtl; }
+.ar-anim.go { animation: ar-draw 2.4s ease forwards; }
+@keyframes ar-draw { 70% { stroke-dashoffset: 0; fill: transparent; } 100% { stroke-dashoffset: 0; fill: #1f1d1a; } }
+.forms { margin-top: 12px; border-collapse: collapse; }
+.forms th, .forms td { border: 1px solid var(--line, #e6e0d6); padding: 4px 12px; text-align: center; }
