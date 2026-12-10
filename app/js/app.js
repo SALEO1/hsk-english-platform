@@ -10,7 +10,12 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // Two courses share this app: 'zh' (Chinese, HSK) and 'en' (English). Switching reloads the page.
 const COURSES = window.COURSES || {};
-const COURSE_ID = (() => { try { const c = localStorage.getItem('course'); return COURSES[c] ? c : 'zh'; } catch { return 'zh'; } })();
+// A link like ?course=dar opens that course directly (and remembers it).
+const COURSE_ID = (() => {
+  const q = new URLSearchParams(location.search).get('course');
+  try { if (COURSES[q]) localStorage.setItem('course', q); const c = localStorage.getItem('course'); return COURSES[c] ? c : 'zh'; }
+  catch { return COURSES[q] ? q : 'zh'; }
+})();
 const C = COURSES[COURSE_ID];
 const IS_ZH = COURSE_ID === 'zh';
 const IS_DAR = COURSE_ID === 'dar'; // Darija for Chinese speakers (interface in Chinese, see i18n-zh.js)
